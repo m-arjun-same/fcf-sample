@@ -11,7 +11,7 @@ const CONFIG = {
   gravity: 2600, bounce: 0.32, wind: 1, density: 1,
   sound: true, volume: 0.4, curve: true, idleHops: true,
   critters: [
-    { shape: "cloud",    colors: ["#f0bc14", "#ffdc64"], eyes: "dashes", size: 1.08 },
+    { shape: "shield",   colors: ["#e8402f", "#2b86d6"], eyes: "pills", size: 1.15, runner: true, split: ["#2b86d6", "#e8402f"] },
     { shape: "flower",   colors: ["#e26a9d", "#ffbdd9"], eyes: "short",  size: 0.86 },
     { shape: "cube",     colors: ["#2e7ed6", "#b3e0ff"], eyes: "pills",  size: 1.22 },
     { shape: "triangle", colors: ["#fc3b2f", "#ffa89c"], eyes: "short",  size: 1.05 },
@@ -130,8 +130,9 @@ export function bendFor(top, height, viewport) {
 const FUR_VERT =
   "attribute vec3 aRoot;attribute vec3 aNrm;attribute vec4 aHair;" +
   "uniform float uTime,uWind,uJolt,uStroke;uniform vec3 uHand;" +
-  "varying float vS;varying float vTint;varying vec3 vN;" +
+  "varying float vS;varying float vTint;varying vec3 vN;varying float vY;" +
   "void main(){" +
+  "vY=aRoot.y;" +
   "float s=position.y;float s2=s*s;vec3 n=normalize(aNrm);" +
   "vec3 ref=abs(n.y)<0.9?vec3(0.,1.,0.):vec3(1.,0.,0.);" +
   "vec3 u=normalize(cross(n,ref));vec3 v=cross(n,u);" +
@@ -148,9 +149,10 @@ const FUR_VERT =
   "vS=s;vTint=aHair.w;vN=normalize(mat3(modelMatrix)*n);" +
   "gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}";
 const FUR_FRAG =
-  "uniform vec3 uRoot,uMid,uTip,uSun;varying float vS;varying float vTint;varying vec3 vN;" +
+  "uniform vec3 uRoot,uMid,uTip,uSun;uniform float uSplit;uniform vec3 uColTop,uColBot;varying float vS;varying float vTint;varying vec3 vN;varying float vY;" +
   "void main(){" +
   "vec3 c=mix(uRoot,uMid,smoothstep(0.,.45,vS));c=mix(c,uTip,smoothstep(.5,1.,vS));" +
+  "if(uSplit>0.5){vec3 base=mix(uColBot,uColTop,smoothstep(-0.04,0.14,vY));c=base*(0.8+0.24*vS);}" +
   "c*=.94+vTint*.12;" +
   "float lit=max(dot(normalize(vN),normalize(uSun)),0.)*.32+.8;" +
   "c*=lit*mix(.86,1.,smoothstep(0.,.5,vS));" +
@@ -331,8 +333,13 @@ function initFooter(root) {
       n.normalize();
       let len = 0.15 * (0.86 + hash(seed + 3.1) * 0.28);
       if (n.z > 0.4 && p.z > front - 0.2) {
-        const d = Math.min(Math.hypot(p.x - gap, p.y - eyeY), Math.hypot(p.x + gap, p.y - eyeY));
-        if (d < clear) len *= 0.08 + 0.92 * (d / clear) ** 2;
+        if (spec.runner) {
+          const ed = Math.hypot(p.x / 0.36, (p.y - 0.0) / 0.44);
+          if (ed < 1) len *= 0.05 + 0.95 * ed ** 2;
+        } else {
+          const d = Math.min(Math.hypot(p.x - gap, p.y - eyeY), Math.hypot(p.x + gap, p.y - eyeY));
+          if (d < clear) len *= 0.08 + 0.92 * (d / clear) ** 2;
+        }
       }
       const bend = n.z > 0.55 ? (0.42 + hash(seed + 7.9) * 0.36) * Math.min(1, len / 0.12) : (hash(seed + 7.9) - 0.5) * 0.38;
       roots.set([p.x, p.y, p.z], s * 3);
@@ -350,14 +357,41 @@ function initFooter(root) {
     const disp = (c) => c.clone().convertLinearToSRGB();
     const fur = new THREE.Mesh(fg, new THREE.ShaderMaterial({
       vertexShader: FUR_VERT, fragmentShader: FUR_FRAG, side: THREE.DoubleSide,
-      uniforms: { uTime: clock, uWind: windU, uSun: sun, uRoot: { value: disp(darker(spec.colors[0], 0.2)) }, uMid: { value: disp(new THREE.Color(spec.colors[0])) }, uTip: { value: disp(new THREE.Color(spec.colors[1])) }, ...u },
+      uniforms: { uTime: clock, uWind: windU, uSun: sun, uRoot: { value: disp(darker(spec.colors[0], 0.2)) }, uMid: { value: disp(new THREE.Color(spec.colors[0])) }, uTip: { value: disp(new THREE.Color(spec.colors[1])) }, uSplit: { value: spec.runner && spec.split ? 1 : 0 }, uColTop: { value: disp(new THREE.Color(spec.split ? spec.split[1] : "#ffffff")) }, uColBot: { value: disp(new THREE.Color(spec.split ? spec.split[0] : "#ffffff")) }, ...u },
     }));
     fur.frustumCulled = false;
     const face = new THREE.Group();
     face.position.set(0, eyeY, front + 0.13);
+    if (spec.runner) {
+      const run = new THREE.Group();
+      const wm = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const limb = (x1, y1, x2, y2, r) => {
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), wm);
+        m.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0);
+        m.rotation.z = Math.atan2(y2 - y1, x2 - x1) - Math.PI / 2;
+        m.scale.z = 0.35;
+        run.add(m);
+      };
+      const head = new THREE.Mesh(new THREE.CircleGeometry(0.078, 24), wm);
+      head.position.set(0.13, 0.31, 0);
+      run.add(head);
+      limb(0.09, 0.25, -0.05, 0.03, 0.058);   // torso
+      limb(-0.01, 0.19, 0.12, 0.11, 0.04);    // front arm upper
+      limb(0.12, 0.11, 0.06, -0.01, 0.04);    // front arm lower
+      limb(-0.01, 0.19, -0.17, 0.13, 0.04);   // back arm upper
+      limb(-0.17, 0.13, -0.11, 0.24, 0.04);   // back arm lower
+      limb(-0.05, 0.03, 0.11, -0.1, 0.048);   // front leg upper
+      limb(0.11, -0.1, 0.03, -0.27, 0.048);   // front leg lower
+      limb(-0.05, 0.03, -0.23, -0.07, 0.048); // back leg upper
+      limb(-0.23, -0.07, -0.33, -0.22, 0.048);// back leg lower
+      run.position.set(0, -0.08, -0.03);
+      run.scale.setScalar(0.92);
+      face.add(run);
+    }
     const pill = new THREE.CapsuleGeometry(er, el, 6, 16);
     const eyes = [], pupils = [];
-    for (const side of [-1, 1]) {
+    for (const side of spec.runner ? [] : [-1, 1]) {
       const lid = new THREE.Group();
       lid.position.x = side * gap;
       const m = new THREE.Mesh(pill, white);

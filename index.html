@@ -20,12 +20,12 @@
 </style></head><body>
 <div class="panel">
 <h1>Critter Shape Lab</h1>
-<p>Change any critter's shape, eyes, colours and size — the footer below rebuilds instantly. When you like a combo, copy the settings box and send it to me, or just tell me the row numbers. Nothing here touches the main site.</p>
+<p>Critter #1 is the runner shield from your image — red top, blue bottom, white runner on the front (its fur is shaved flat where the runner sits). Change any critter's shape, eyes, colours and size — the footer below rebuilds instantly. When you like a combo, copy the settings box and send it to me, or just tell me the row numbers. Nothing here touches the main site.</p>
 <div id="rows"></div>
 <div class="presets">
 <button data-preset="default">Reset to original</button>
 <button data-preset="client" class="alt">Client palette (blues + green)</button>
-<button data-preset="shields" class="alt">Make #1 a shield</button>
+<button data-preset="shields" class="alt">#1 back to runner shield</button>
 </div>
 <div id="readout"></div>
 </div>
@@ -46,7 +46,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/"}}</script>
 <script type="module" src="fcf.js"></script>
 <script>
-const DEF=[["cloud","dashes","#f0bc14","#ffdc64",1.08],["flower","short","#e26a9d","#ffbdd9",0.86],["cube","pills","#2e7ed6","#b3e0ff",1.22],["triangle","short","#fc3b2f","#ffa89c",1.05],["bean","big","#32b763","#baf3ca",0.96],["puff","pills","#a88cf0","#e6dcff",0.95]];
+const DEF=[["shield","pills","#e8402f","#2b86d6",1.15],["flower","short","#e26a9d","#ffbdd9",0.86],["cube","pills","#2e7ed6","#b3e0ff",1.22],["triangle","short","#fc3b2f","#ffa89c",1.05],["bean","big","#32b763","#baf3ca",0.96],["puff","pills","#a88cf0","#e6dcff",0.95]];
 const CLIENT=[["#003D8F","#327CDF"],["#327CDF","#9CC2FF"],["#00193C","#327CDF"],["#1E6DEB","#9CC2FF"],["#96CA5B","#D8F3BC"],["#327CDF","#CFE6FF"]];
 const SHAPES=["cloud","flower","cube","triangle","bean","puff","shield"], EYES=["pills","short","dashes","big"];
 const Q=new URLSearchParams(location.search);
